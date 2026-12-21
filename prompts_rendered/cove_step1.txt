@@ -1,0 +1,55 @@
+<pr_title>
+Move dataclasses to types.py files
+```
+
+## 📄 PR Description (Body)
+
+```
+# Move dataclasses to types.py files
+
+This PR moves all dataclasses in the `src/codegen` directory to `types.py` files in their respective directories for better organization.
+
+## Changes
+- Created `types.py` files in each directory containing dataclasses
+- Moved all dataclasses to their respective `types.py` files
+- Updated imports in all files that reference the moved dataclasses
+- Preserved all decorators, documentation, and functionality
+
+## Implementation
+This refactoring was implemented using a codemod created with the `codegen` CLI. The codemod automatically handles:
+- Finding all dataclasses in the `src/codegen` directory
+- Creating or updating `types.py` files in each directory
+- Moving the dataclasses to the appropriate `types.py` file
+- Updating imports in all files that reference the moved dataclasses
+
+The codemod itself is included in this PR in the `.codegen/codemods/move_dataclasses_to_types/` directory.
+
+Link to Devin run: https://app.devin.ai/sessions/487bdaf930c34854b8a8a0be7d0b6594
+Requested by: jay@codegen.com
+</pr_title>
+
+<pr_description>
+# Move dataclasses to types.py files
+
+This PR moves all dataclasses in the `src/codegen` directory to `types.py` files in their respective directories for better organization.
+
+## Changes
+- Created `types.py` files in each directory containing dataclasses
+- Moved all dataclasses to their respective `types.py` files
+- Updated imports in all files that reference the moved dataclasses
+- Preserved all decorators, documentation, and functionality
+
+## Implementation
+This refactoring was implemented using a codemod created with the `codegen` CLI. The codemod automatically handles:
+- Finding all dataclasses in the `src/codegen` directory
+- Creating or updating `types.py` files in each directory
+- Moving the dataclasses to the appropriate `types.py` file
+- Updating imports in all files that reference the moved dataclasses
+
+The codemod itself is included in this PR in the `.codegen/codemods/move_dataclasses_to_types/` directory.
+
+Link to Devin run: https://app.devin.ai/sessions/487bdaf930c34854b8a8a0be7d0b6594
+Requested by: jay@codegen.com
+</pr_description>
+
+Step 1 of a verification. You only see the title and description, not the code. List every concrete claim they make about what the code change does (files, functions, behaviour, tests, docs, config), one checkable statement each, at most 12, most important first. Skip generic text like checklists, tips or links. If the description has no real content, return an empty list and set description_is_placeholder to true. Answer in JSON.

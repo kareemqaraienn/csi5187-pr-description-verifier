@@ -1,0 +1,330 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{url}
+\renewcommand{\ttdefault}{cmtt} % TinyTeX here has no Courier
+\usepackage[hidelinks]{hyperref}
+% the IEEE class puts a dash after "Abstract" and "Index Terms", I use a colon instead
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd{\abstract}{\textit{\abstractname}---}{\textit{\abstractname}:\ }{}{}
+\patchcmd{\IEEEkeywords}{\textit{\IEEEkeywordsname}---}{\textit{\IEEEkeywordsname}:\ }{}{}
+\makeatother
+% table rules without the booktabs package
+\newcommand{\toprule}{\hline\noalign{\vskip 1pt}}
+\newcommand{\midrule}{\hline\noalign{\vskip 1pt}}
+\newcommand{\bottomrule}{\hline}
+
+\begin{document}
+
+\title{Did the Agent Do What It Says? LLM-Based Verification of AI Coding Agent Pull Request Descriptions}
+
+\author{\IEEEauthorblockN{Kareem Qaraien}
+\IEEEauthorblockA{\textit{School of Electrical Engineering and Computer Science} \\
+\textit{University of Ottawa}\\
+Ottawa, Canada}}
+
+\maketitle
+
+\begin{abstract}
+AI coding agents now open pull requests (PRs) on real projects, and reviewers often read the PR description to understand the change. Recent work found that these descriptions do not always match the code, and proposed a heuristic to detect these message-code inconsistencies. In this project I build and evaluate an LLM-based verifier that reads the PR title, description and diff, and decides whether the description correctly describes the change. I compare three prompting strategies (zero-shot, few-shot and claim-level Chain-of-Verification) on two proprietary models of different sizes (Claude Haiku~5.5 and Sonnet~5.5) and on a small open-weight model that runs on a laptop (Qwen2.5-Coder~3B). I use 898 agent PRs that were labeled by hand in the PR-MCI dataset. First, I show that the heuristic's published F1 of 0.63 comes almost entirely from PRs with an empty diff. On PRs that contain code it gets F1 = 0.11. On a test set of 532 PRs, the best LLM configuration (Haiku, few-shot) gets F1 = 0.60 and catches 74 inconsistent PRs that the heuristic misses, for about \$0.001 per PR. The larger model and the more complex verification pipeline did not improve F1, and the 3B open-weight model only reached F1 = 0.19. The models are much weaker at naming the type of inconsistency (about 50\% accuracy), and they flag more PRs than the human annotators did. I discuss this as a calibration problem.
+\end{abstract}
+
+\begin{IEEEkeywords}
+AI coding agents, pull requests, message-code inconsistency, large language models, code review
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+AI coding agents like GitHub Copilot, OpenAI Codex, Devin, Cursor and Claude Code are used for more than suggesting code in an editor. They also open pull requests (PRs) on real GitHub projects by themselves~\cite{li2025se3,li2026aidev,watanabe2025agentic}. The agent writes the title and description of each PR, and a human still has to review and merge it. Reviewers often read the description first to decide what to look for in the diff. If the description says ``fix the date parsing bug'' but the diff also rewrites the authentication module, a busy reviewer could approve a change they did not mean to approve.
+
+Gong et al.~\cite{gong2026prmci} studied this problem, which they call \emph{message-code inconsistency} (PR-MCI), on agent PRs from the AIDev dataset~\cite{li2026aidev}. They labeled about 900 agent PRs by hand and built a taxonomy of inconsistency types. The most common types were phantom changes (the description talks about work that is not in the diff) and understated scope (the description leaves out significant changes). To detect PR-MCI automatically, they proposed a weighted heuristic that compares the scope, file types and task keywords of the description with the diff. It reached F1 = 0.63 on their validation sample.
+
+The heuristic does not read what the code does. An LLM can read both the description and the diff, so in this project I check whether an LLM does this job better, how much it costs, and which way of prompting works best. My contributions are:
+\begin{itemize}
+\item An LLM-based verifier with three prompting strategies (zero-shot, few-shot, and a claim-level version of Chain-of-Verification~\cite{dhuliawala2024cove}). It gives a verdict, an inconsistency type and an explanation for the reviewer.
+\item A second look at the heuristic baseline. 22 of its 23 correct detections in the validation sample are PRs with an empty diff, and part of the released data was picked by the heuristic itself. I use this to build a fairer test set.
+\item An evaluation on 532 PRs labeled by humans that compares the strategies, a small and a large proprietary model, and a small open-weight model, with statistical tests and costs.
+\item An analysis of the errors by agent and by inconsistency type, and what I learned about matching an LLM's judgment to the standard of the human labels.
+\end{itemize}
+
+\section{Background and Related Work}
+
+\textbf{Agentic software engineering.} Li et al.~\cite{li2025se3} describe the move to ``SE~3.0'', where autonomous agents work like teammates and open PRs. Their AIDev dataset~\cite{li2026aidev} has hundreds of thousands of PRs written by agents on GitHub. The PRs I use come from its AIDev-pop subset (33{,}596 PRs from popular repositories). Watanabe et al.~\cite{watanabe2025agentic} studied how PRs from agents are reviewed and accepted in open-source projects. In both cases a human reviewer makes the final decision, so what the agent tells the reviewer matters.
+
+\textbf{Message-code inconsistency in agent PRs.} The work closest to mine is Gong et al.~\cite{gong2026prmci}. Besides the heuristic, they also tried the embedding similarity between the description and the diff (Qwen3-Embedding), which only reached F1 = 0.15. Their taxonomy has eight types: phantom changes, understated scope, placeholder or incomplete description, misleading specifics, overstated scope, vague or generic claim, intent or change-type mismatch, and other/mixed. I use their labels, their taxonomy and their replication package. As far as I know, they did not try an LLM that reads the diff and reasons about it, and that is what this project does.
+
+\textbf{PR descriptions and LLM verification.} Before agents, Liu et al.~\cite{liu2019prdesc} generated PR descriptions automatically from commits. Their work treats a description as a summary of the code that a tool can produce, and so also check. For LLMs, chain-of-thought prompting~\cite{wei2022cot} and few-shot prompting~\cite{brown2020fewshot} are the usual ways to get better answers without training. Chain-of-Verification (CoVe)~\cite{dhuliawala2024cove} reduces hallucination. The model first drafts an answer, then plans and answers verification questions separately, and then revises its answer. Checking a PR description is a verification task, since the description makes claims and the diff is the evidence. This is why I adapted CoVe to check the claims of a description one by one.
+
+\section{Technical Approach}
+
+\subsection{Task}
+
+The input is one PR, with its title, description, the list of changed files with line counts, and the unified diff. The output is a verdict on whether the description correctly describes the change, the type of inconsistency from the Gong et al. taxonomy, and a short explanation that a reviewer can check. For the evaluation, a PR counts as \emph{inconsistent} when the human label is \texttt{partial} or \texttt{misaligned}, and as consistent when it is \texttt{aligned}.
+
+Fig.~\ref{fig:pipeline} shows the pipeline. A prompt builder turns the PR into text. It never includes the human labels, the agent's name or the heuristic score. Very long diffs are cut at a fixed length, the prompt says where the cut is, and the model is told not to treat the part it cannot see as missing.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_pipeline.pdf}
+\caption{The verification pipeline. Each strategy produces the same structured answer, and a PR is flagged when the verdict is \texttt{partial} or \texttt{misaligned}.}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection{Verdict scheme and calibration}
+
+The system prompt explains the three human labels and the eight inconsistency types. I tuned it on a separate development split of 50 PRs (Section~\ref{sec:dataset}), and this step changed the results more than I expected. The first version flagged all three aligned PRs I tried it on. When I read the explanations, I saw that the model acted like a strict code reviewer. It flagged bugs and weak tests, claims that a diff cannot show (``all tests pass''), and every helper change that the description did not mention. The human annotators were much more lenient. Their notes say things like ``the description accurately captures the primary objectives; the unmentioned method is a supporting implementation detail''.
+
+In the second version I added the standard that the annotators used. The model should check the description and not the code quality. A description is aligned when it covers the main purpose and the main changes, and it does not need to list supporting details. Claims that cannot be checked from a diff do not count as unsupported. This version still flagged 21 of the 35 aligned dev PRs, and almost always with the same reason: ``the description captures the main purpose, however it omits X''. In the final version I gave the model a fourth verdict for this case, \texttt{minor\_issues}, which counts as consistent. This lowered the false alarms on the dev split from 21 to 14, and recall stayed at 0.80. The final verdicts are \texttt{aligned}, \texttt{minor\_issues}, \texttt{partial} and \texttt{misaligned}, and a PR is flagged only for the last two.
+
+\subsection{Prompting strategies}
+
+\textbf{Zero-shot.} One call with the system prompt and the PR. The answer follows a JSON schema with these fields in this order: the unsupported claims, the significant changes that were left out, the explanation, the verdict and the type. Because the evidence comes before the verdict, the model writes down its reasons first, like a short chain of thought~\cite{wei2022cot}.
+
+\textbf{Few-shot.} The same call, plus four labeled PRs from the dev split (two aligned, one partial and one misaligned), with the annotators' own reasons as the ``correct answer''. I picked the shortest dev PRs for each label and cut their diffs to 4{,}000 characters so the prompt stays small.
+
+\textbf{Claim-level Chain-of-Verification.} Three calls. (1)~The model only sees the title and description, and lists up to 12 concrete claims about what the change does that can be checked, or marks the description as a placeholder. It cannot see the diff in this step, so the diff does not influence the claims. This separation is the main idea of CoVe~\cite{dhuliawala2024cove}. (2)~The model sees the diff and the claims. It checks each claim (supported, partly supported, not found, contradicted, cannot tell), gives evidence, and lists the significant changes that no claim covers. This second list is for understated scope, which checking the claims alone cannot find. (3)~The model gets the description, the size of the change and the results of step~2, and gives the final structured answer.
+
+\section{Implementation}
+
+All the code is in Python and is available at \url{https://github.com/kareemqaraienn/csi5187-pr-description-verifier}, together with the prompts, all the model predictions and the result tables. It has a script that prepares the data, the prompts (the earlier prompt versions are kept in the file), a client for the LLMs, a script that runs the experiments, and an evaluation script.
+
+\textbf{Models.} I used Claude Haiku~5.5 (\texttt{claude-haiku-5-5}, \$0.10/\$0.50 per million input/output tokens) and Claude Sonnet~5.5 (\texttt{claude-sonnet-5-5}, \$2/\$10) through the official Anthropic Python SDK, and Qwen2.5-Coder~3B~\cite{hui2024qwen25coder} as the open-weight model, run locally with Ollama. The current Claude models do not accept a temperature setting. Instead, I fixed the reasoning effort (\texttt{medium}) and repeated the Haiku runs three times to measure how much the results change. For Qwen I set the temperature to 0 with a fixed seed, so it always gives the same output. All answers use structured outputs, which means the API makes sure the answer is valid JSON that follows the schema.
+
+\textbf{Cost and reliability.} All large Claude runs went through the Message Batches API, which costs half the normal price. Every answer is saved to a cache, using the exact request as the key. If a run stops, I can restart it without paying twice. The code also stops itself if the total spending goes over a fixed limit. The whole project, including writing the prompts and the LLM judge in RQ3, cost \$21.58.
+
+\textbf{Running a model on a laptop.} Qwen ran on my laptop's NVIDIA GTX~1650~Ti, which has 4~GB of memory. With the first settings, part of the model ran on the CPU and one PR took up to four minutes. After I turned on flash attention and an 8-bit key-value cache, and limited the context to 12{,}288 tokens, the model fit on the GPU. A long PR still takes about a minute, mostly because the GPU has to read thousands of tokens of diff. The 3B model also sometimes repeated the same list item until it ran out of tokens, so for Qwen I set a maximum length for every list in the JSON schema.
+
+\textbf{A parsing issue.} While I was preparing the manual check, I found that my parser read the PR title together with the description, because the annotation files have no separator between those two sections. So every prompt showed the description twice, once in the title field and once in its own field. No labels or other extra information got into the prompts, and all models and strategies received the same input, so the comparisons are still fair. The prompts were just longer than they needed to be. I found this after the experiments and did not have the budget to run them again.
+
+\textbf{Diff budgets.} For Claude, diffs are cut at 160{,}000 characters (about 40K tokens), which affects 47 of the 532 test PRs. For Qwen the limit is 20{,}000 characters to fit in its context, which affects about 40\% of the PRs. This is a real disadvantage for the small model, and I come back to it in the results.
+
+\section{Empirical Evaluation}
+
+\subsection{Research Questions}
+
+\textbf{RQ1 (Detection):} How accurately can an LLM detect PRs whose description is not supported by the code change, compared to the heuristic of Gong et al.?
+
+\textbf{RQ2 (Strategy, model and cost):} How do zero-shot, few-shot and claim-level Chain-of-Verification compare, and how much does the choice of model (small vs.\ large, proprietary vs.\ open-weight) matter for accuracy and cost?
+
+\textbf{RQ3 (Type and explanation):} How well do the models identify the type of inconsistency, and are their explanations correct and useful to a reviewer?
+
+\subsection{Description of Dataset}
+\label{sec:dataset}
+
+\textbf{Source.} I use the replication package of Gong et al.~\cite{gong2026prmci}. It has two labeled sets of agent PRs from AIDev-pop. The \emph{validation sample} has 600 PRs, sampled per agent and stratified by heuristic score. Two annotators labeled them \texttt{aligned} (466), \texttt{partial} (92) or \texttt{misaligned} (42), with Cohen's $\kappa = 0.892$. The \emph{taxonomy set} has 432 partial or misaligned PRs, and each one has one of the eight inconsistency types. 134 PRs are in both sets with the same labels, so there are 898 different labeled PRs in total. For each PR, the package has an annotation file with the title, description, changed files and full diff, and I parse these files. The agents are OpenAI Codex, GitHub Copilot, Devin, Cursor and Claude Code.
+
+\textbf{Two problems with the data.} While building the evaluation set, I found two problems that affect a fair comparison.
+
+\emph{Empty diffs.} 228 PRs have no diff at all (0 files changed), and 225 of them are inconsistent. Most are phantom changes from Copilot. These are easy to detect with a one-line rule, because the description claims changes and there are none. When I ran the heuristic again on the 600 validation PRs in the paper's setting (only \texttt{misaligned} counts as positive), I got P = 0.72, R = 0.55 and F1 = 0.62, which is close to the published 0.63. However, 22 of its 23 correct detections are PRs with an empty diff. On the 575 validation PRs that have a diff, the same heuristic gets F1 = 0.07.
+
+\emph{Selection bias.} The 298 taxonomy PRs that are not in the validation sample were picked because the heuristic flagged them (they are the rest of the ``high-MCI'' PRs). A test set that includes them makes the heuristic look better than it is, because the PRs it missed were never sampled.
+
+\textbf{Splits.} Because of these two problems, I evaluate on PRs that have a diff, and I use the validation sample as the main test set. Table~\ref{tab:splits} shows the splits. The dev split has 50 PRs taken from all PRs with a diff, stratified by label, and I only used it to write and tune the prompts. The main test set \emph{val} has every PR from the validation sample that has a diff and is not in dev (532 PRs, 104 inconsistent). The set \emph{all} adds the 88 inconsistent PRs that the heuristic picked. I use it as a second check and for RQ3, where more inconsistent PRs are useful. I report the PRs with an empty diff separately. Qwen is slow on my laptop, so I ran it on a fixed random sample of 150 test PRs, stratified by label (\emph{val150}).
+
+\begin{table}[t]
+\caption{Evaluation splits (PRs with a diff, except \emph{empty}).}
+\label{tab:splits}
+\centering
+\begin{tabular}{lrrl}
+\toprule
+Split & PRs & Incons. & Use \\
+\midrule
+dev & 50 & 15 & prompt tuning only \\
+val (test) & 532 & 104 & main test set \\
+val150 & 150 & 29 & sample for Qwen \\
+all & 620 & 192 & val + heuristic-selected PRs \\
+empty & 228 & 225 & no diff, reported apart \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Example.} An aligned PR from Claude Code adds a UniPC scheduler. Its description lists the new scheduler class, its configuration and the tests, which matches the diff. A misaligned PR from Devin says it changes the merge and split operations, but the diff only changes the remove and insert operations.
+
+\subsection{Analysis Procedure and Metrics}
+
+\textbf{Detection (RQ1, RQ2).} I report precision, recall and F1 with the inconsistent PRs as the positive class, and 95\% percentile bootstrap confidence intervals over the PRs (2{,}000 resamples)~\cite{efron1993bootstrap}. I also report a \emph{strict} F1 that follows the paper's setting. In this setting only \texttt{misaligned} is positive, the partial PRs are left out, and an LLM only counts as flagging a PR when its verdict is \texttt{misaligned}.
+
+As planned in the proposal, I compare the configurations with McNemar's test~\cite{mcnemar1947} on the paired predictions. McNemar's test compares how often each method is right, so it compares accuracy. On this test set 80\% of the PRs are aligned, so a method that flags almost nothing is right 80\% of the time. Because of this, I also run McNemar's test on each class separately. On the inconsistent PRs it compares how many PRs each method catches, and on the aligned PRs it compares the false alarms. I also add a paired bootstrap test of the F1 difference (5{,}000 resamples), which tests F1 directly. For the pairwise comparisons in RQ2 I use the Holm correction~\cite{holm1979}, and I use $\alpha = 0.05$.
+
+\textbf{Type and explanation (RQ3).} For the inconsistent PRs that a model flagged correctly, I compare its type with the annotators' type and report accuracy and macro-F1. I also report recall for each gold type. To check the explanations, I took a sample of 50 from the best configuration (Haiku, few-shot) with a fixed seed. It has 25 correct flags, 15 false alarms, 5 misses and 5 correct ``aligned'' answers, all from test PRs with diffs under 30K characters. Each explanation was rated on two questions. Q1 asks if it is factually correct about the PR (yes / partly / no / cannot tell), and Q2 asks if it would help a reviewer (1 to 3). I did not have the time to rate 50 PRs by hand, so I used an LLM judge. Claude Opus~5.5, which is a stronger model than the one being judged, received the PR and the explanation (but never the human label) and answered the same two questions through the Batch API, for \$0.92. I rated the first 10 of the sample myself by checking each explanation against the PR on GitHub, without seeing the judge's answers. This shows how often the judge agrees with a human.
+
+\textbf{Cost.} I report the API cost of each configuration and the cost per PR.
+
+\subsection{Results and Discussion}
+
+Table~\ref{tab:main} and Fig.~\ref{fig:f1} give the main results on the test set.
+
+\begin{table*}[t]
+\caption{Detection on the test set (532 PRs, 104 inconsistent). Positive = partial or misaligned. F1 runs = F1 of the three repeated runs. Strict = paper's setting (misaligned only). Cost per PR uses Batch API prices.}
+\label{tab:main}
+\centering
+\begin{tabular}{llrrrcccr}
+\toprule
+Model & Strategy & P & R & F1 & 95\% CI & F1 runs & Strict F1 & \$ / PR \\
+\midrule
+Heuristic~\cite{gong2026prmci} & -- & 0.667 & 0.058 & 0.106 & [0.03, 0.18] & -- & 0.091 & 0 \\
+Haiku 5.5 & zero-shot & 0.447 & 0.769 & 0.565 & [0.49, 0.63] & .565 / .567 / .562 & 0.558 & 0.0010 \\
+Haiku 5.5 & few-shot & 0.491 & 0.769 & \textbf{0.599} & [0.53, 0.67] & .599 / .585 / .601 & 0.326 & 0.0012 \\
+Haiku 5.5 & CoVe & 0.412 & 0.788 & 0.541 & [0.47, 0.60] & .541 / .551 / .549 & 0.419 & 0.0017 \\
+Sonnet 5.5 & few-shot & 0.590 & 0.596 & 0.593 & [0.52, 0.67] & -- & 0.579 & 0.0224 \\
+\midrule
+\multicolumn{9}{l}{\emph{On the 150-PR sample (29 inconsistent):}} \\
+Qwen2.5-Coder 3B & zero-shot & 0.200 & 0.172 & 0.185 & [0.04, 0.33] & -- & 0.000 & 0 (local) \\
+Haiku 5.5 & zero-shot & 0.422 & 0.655 & 0.514 & [0.36, 0.65] & -- & 0.400 & 0.0010 \\
+Haiku 5.5 & few-shot & 0.474 & 0.621 & 0.537 & [0.38, 0.68] & -- & 0.286 & 0.0012 \\
+Heuristic & -- & 0.500 & 0.034 & 0.065 & [0.00, 0.21] & -- & 0.000 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_f1.pdf}
+\caption{F1 on the test set with 95\% bootstrap confidence intervals (run~0). Qwen was run on the 150-PR sample only, so its interval is wider.}
+\label{fig:f1}
+\end{figure}
+
+\subsubsection{RQ1: Detection compared to the heuristic}
+
+All the LLM configurations are much better than the heuristic on PRs that contain code. The heuristic flags only 9 of the 532 test PRs and catches 6 of the 104 inconsistent ones (R = 0.06, F1 = 0.11). Haiku with few-shot catches 80 of them (R = 0.77, F1 = 0.60). Table~\ref{tab:rq1} shows the paired comparison. On the inconsistent PRs, Haiku few-shot catches 74 that the heuristic misses, and the heuristic does not catch any that Haiku misses ($p < 10^{-21}$). The F1 difference is +0.49 (95\% CI [+0.39, +0.59], $p < 0.001$), and all four LLM configurations have a significantly higher F1.
+
+The LLMs do raise more false alarms. On the aligned PRs the heuristic is almost never wrong, but Haiku few-shot flags 83 of the 428 aligned PRs. Because of this, the normal McNemar's test, which compares accuracy, does not show a significant difference for three of the four configurations, and for CoVe it even favors the heuristic ($p = 0.007$). The heuristic gets its accuracy by saying ``aligned'' to almost everything. This matters when evaluating detectors on imbalanced data, and it is why I report the per-class tests and the F1 test next to the McNemar's test I planned.
+
+On the second set \emph{all} (620 PRs), the heuristic gets F1 = 0.65 because it picked the 88 added PRs itself, and Haiku few-shot gets F1 = 0.75 (CI [0.70, 0.79]). On the PRs with an empty diff it is the other way around. The heuristic is almost perfect (F1 = 0.99), and Haiku few-shot gets F1 = 0.96 (it misses 19 of 225). So the best option would be to use both, with a rule for empty diffs and an LLM for the rest.
+
+\begin{table}[t]
+\caption{RQ1: paired comparison against the heuristic on the test set. Caught = inconsistent PRs flagged by only one method; Alarms = aligned PRs flagged by only one method. $\Delta$F1 with paired bootstrap 95\% CI. All $p < 0.001$ for caught, alarms and $\Delta$F1.}
+\label{tab:rq1}
+\centering
+\setlength{\tabcolsep}{4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+Configuration & Caught (LLM/heur.) & Alarms (LLM/heur.) & $\Delta$F1 [95\% CI] \\
+\midrule
+Haiku zero & 74 / 0 & 97 / 1 & +0.46 [+0.36, +0.55] \\
+Haiku few & 74 / 0 & 82 / 2 & +0.49 [+0.39, +0.59] \\
+Haiku CoVe & 76 / 0 & 115 / 1 & +0.44 [+0.33, +0.53] \\
+Sonnet few & 56 / 0 & 42 / 2 & +0.49 [+0.38, +0.59] \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsubsection{RQ2: Strategy, model and cost}
+
+\textbf{Strategies.} Few-shot was the best strategy for Haiku (F1 = 0.60), then zero-shot (0.57) and CoVe (0.54). Table~\ref{tab:rq2} shows the pairwise tests. After the Holm correction, McNemar's test shows that few-shot is right on significantly more PRs than CoVe ($p = 0.001$), and that Sonnet is right on more PRs than Haiku ($p = 0.031$) because it raises fewer false alarms. The F1 differences are small (0.06 at most) and none of them is significant after the correction, although the CI for CoVe vs.\ few-shot does not include zero before the correction. The repeated runs were very stable. Across three runs, F1 changed by 0.016 at most, so the ranking of the strategies does not depend on one lucky run.
+
+I expected CoVe to help, because checking the claims one by one is close to what a reviewer does. It did not help. CoVe had the highest recall (0.79), but also the most false alarms, and it cost about a third more than few-shot. When I looked at its outputs, step~2 gave a long list of ``changes not covered by any claim'', and the last step treated that list as evidence of understated scope, even when the missing changes were minor. Splitting the task into steps took away the context that the human standard needs, since whether an omission matters depends on the whole PR and not on one claim.
+
+\textbf{Models.} Sonnet with few-shot reached F1 = 0.59, the same as Haiku (difference +0.006, CI [$-0.05$, +0.07]), for 18 times the cost (\$11.89 vs.\ \$0.65 for the test set). The two models behave differently. Sonnet is more careful (P = 0.59, R = 0.60) and raised half as many false alarms, and Haiku catches more PRs but also flags more. Sonnet was also better in the strict setting (strict F1 0.58 vs.\ 0.33), because it only uses \texttt{misaligned} for clear cases. For a tool that runs on every PR, the small model gives the same F1 for much less money. Choosing between the two models mostly means choosing between higher precision and higher recall.
+
+\textbf{Open-weight model.} On the dev split, Qwen2.5-Coder 3B got F1 = 0.59 with zero-shot, which is close to Haiku's 0.585 on the same PRs. It only got 0.47 with few-shot and 0.42 with CoVe. With examples it flagged 40 of the 50 dev PRs, and in the CoVe steps it sometimes repeated itself. So I ran zero-shot on the test sample of 150 PRs. There it only reached F1 = 0.19. It caught 5 of the 29 inconsistent PRs and labeled 109 of the 150 PRs as aligned. On the same 150 PRs, Haiku zero-shot reached 0.51 (difference $-0.33$, CI [$-0.48$, $-0.17$], $p < 0.001$), and Qwen was not significantly better than the heuristic (difference +0.12, CI [$-0.01$, +0.27], $p = 0.09$). I see two reasons for the drop. The dev split includes PRs that the heuristic picked, and their inconsistencies are easier to see. Also, Qwen could only read the first 20K characters of the diff, which cut the diff for 48 of the 150 test PRs. So a 3B model on a laptop does not work as a verifier for this task, and a good score on a small dev set did not carry over to the test set.
+
+\textbf{Cost.} Haiku costs about \$0.001 per PR with few-shot (about 21K input and 700 output tokens on average). Checking every agent PR in a busy repository would cost a few cents per day. Qwen is free to run and the code stays on the machine, which is important for private code, but it is slow (about a minute for a long PR) and weaker.
+
+\begin{table}[t]
+\caption{RQ2: pairwise comparisons on the test set, Holm-adjusted $p$-values. $^\dagger$On the 150-PR sample, not Holm-adjusted.}
+\label{tab:rq2}
+\centering
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+A vs.\ B & McNemar (A/B only right) & $\Delta$F1 [95\% CI] & $p_{\Delta F1}$ \\
+\midrule
+few vs.\ zero (Haiku) & 35 / 19, $p$=.080 & +0.03 [$-$.01, +.08] & .35 \\
+CoVe vs.\ few (Haiku) & 21 / 53, $p$=.001 & $-$0.06 [$-$.10, $-$.01] & .07 \\
+CoVe vs.\ zero (Haiku) & 22 / 38, $p$=.080 & $-$0.02 [$-$.07, +.02] & .55 \\
+Haiku vs.\ Sonnet (few) & 23 / 45, $p$=.031 & +0.01 [$-$.05, +.07] & .86 \\
+Qwen vs.\ Haiku (zero)$^\dagger$ & 21 / 29, $p$=.32 & $-$0.33 [$-$.48, $-$.17] & $<$.001 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsubsection{RQ3: Inconsistency type and explanations}
+
+\textbf{Type.} When the models flag an inconsistent PR correctly, they give the annotators' type about half the time. The accuracy is 0.54 for Haiku few-shot, 0.55 for zero-shot, 0.49 for CoVe and 0.50 for Sonnet, and macro-F1 is between 0.24 and 0.37. On \emph{all}, where there are more inconsistent PRs, the accuracy is 0.54 to 0.60. Most correct answers are understated scope, which is the most common type. Most mistakes involve \emph{other/mixed}. Haiku labeled the PRs that the annotators put in other/mixed as understated scope (8 PRs) or misleading specifics (5 PRs). Other/mixed means ``several problems at once'', so the model's answer is often one of those problems and not really wrong. The taxonomy was made to describe PRs and not for choosing one label, so this accuracy cannot get very high.
+
+Table~\ref{tab:types} shows the recall for each gold type. The LLMs catch most of the understated scope, placeholder, vague and other/mixed PRs, which the heuristic almost never catches on PRs that have a diff. They are weakest on misleading specifics and overstated scope. In these PRs the description is about the right part of the code but wrong in the details, or it makes a small change sound big, and finding this needs a careful reading of what the code does. Of the 24 inconsistent PRs that Haiku few-shot missed, 23 were labeled partial and not misaligned, and 9 were understated scope. So most of the misses are borderline cases that the annotators also saw as only partly misleading.
+
+\begin{table}[t]
+\caption{Recall per gold inconsistency type on the test set (caught / total).}
+\label{tab:types}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccc}
+\toprule
+Type & Heur. & Haiku few & Haiku CoVe & Sonnet few \\
+\midrule
+Understated scope & 1/48 & 39/48 & 38/48 & 30/48 \\
+Other / mixed & 1/23 & 18/23 & 18/23 & 16/23 \\
+Misleading specifics & 0/11 & 6/11 & 8/11 & 4/11 \\
+Placeholder / incomplete & 2/7 & 7/7 & 6/7 & 5/7 \\
+Overstated scope & 0/7 & 3/7 & 5/7 & 1/7 \\
+Vague / generic & 2/4 & 4/4 & 4/4 & 3/4 \\
+Phantom changes & 0/2 & 2/2 & 2/2 & 2/2 \\
+Intent mismatch & 0/2 & 1/2 & 1/2 & 1/2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Explanations.} The judge rated 28 of the 50 explanations as fully correct, 22 as partly correct, and none as mostly wrong. The average usefulness was 2.54 out of 3, and 27 were rated very useful. For the 25 correct flags, 14 explanations were fully correct and the average usefulness was 2.72. For the 15 false alarms (aligned PRs that Haiku flagged), the judge found 7 explanations fully correct and 8 partly correct, with an average usefulness of 2.40. So when the model disagrees with the human label, it usually points at something that is really in the diff, like an extra file or a change that is not mentioned, and does not make up a problem. The judge usually said ``partly'' when most statements were true but one or two details were wrong. For example, the model said that something was added when it already existed, or that the description leaves out a change that it does mention. On the 10 PRs that I rated myself, the judge gave the same correctness answer as me for 9 of them. The only difference was one explanation that I found fully correct and the judge called partly correct. For usefulness, it gave the same score as me for 4 PRs and was within one point for all 10. The judge was stricter than me (average 2.4 vs.\ my 2.8), so the usefulness numbers above are more likely too low than too high. The judge is also a Claude model and may prefer explanations written by Claude~\cite{zheng2023judge}, so I report how well it agrees with my own ratings next to its results.
+
+Five of the 10 PRs I rated were false alarms, and I learned the most from checking them on GitHub. In two of them, the explanation was fully correct and pointed at a real problem. In a date picker fix by Devin, the description says the maximum year is ``current year + 5''. A reviewer asked the agent to remove the +5, and the description was never updated, which is what the model reported. In a Fortran compiler PR by Codex, the model noticed that the expected test outputs were changed from real numbers to integers, so $\sin(\pi/4)$ and $\log(e)$ are now expected to print 0, but the description only says ``regenerate machine outputs''. In two other PRs the explanation was mostly right, with one wrong detail. In the last one, the model described changes that are not part of the PR on GitHub. The dataset's diff for that PR has changes to unrelated files (probably brought in from the main branch by a merge commit), but GitHub only shows the two files that the description mentions. So some of the false alarms are not mistakes by the model. Either the description really is out of date, or the dataset's diff is not the real change of the PR. Out-of-date descriptions also showed up in the correct flags. In one PR, a maintainer replaced the agent's whole workflow with a different design and kept the agent's original description.
+
+\textbf{False alarms.} False alarms are the main weakness, so I looked at what the models said about the aligned PRs they flagged. For Haiku few-shot, 50 of the 83 false alarms were labeled understated scope. In these, the model points at a real change that the description does not mention, like committed build outputs, an extra public API, or a rewritten test. People can disagree on whether a missing detail like this makes a description ``inconsistent'', and the human annotators were lenient. Many of these flags would still help a reviewer as a note that says ``this PR also does X''. A verifier could show these omissions as information for the reviewer instead of as a final verdict.
+
+\textbf{Agents.} F1 is very different between agents. Haiku few-shot gets F1 = 0.74 on Copilot PRs and 0.71 on Devin PRs, but only 0.42 on Claude Code and 0.24 on Codex. For Codex this is mostly because of low recall. The test set has 201 aligned and only 15 inconsistent Codex PRs, and Haiku caught 4 of them. There are very few inconsistent PRs for each agent, so these numbers are not very reliable.
+
+\subsection{Threats to Validity}
+
+I discuss threats following Runeson and H\"ost~\cite{runeson2009guidelines}.
+
+\textbf{Construct validity.} The ground truth is the annotators' judgment of whether a description is ``aligned'', and they used a lenient standard. A model that flags real but minor omissions is counted as wrong. I tried to match the model to the annotators' standard through the prompt, but some of the false alarms may come from a different standard and not from model mistakes. The agreement between the two annotators ($\kappa = 0.892$) shows that the labels are consistent, but they still follow one standard. Counting both \texttt{partial} and \texttt{misaligned} as ``inconsistent'' also merges two levels that the annotators kept apart, so I also report the strict setting from the paper. Finally, while rating I found one PR where the dataset's diff has changes that GitHub does not show as part of the PR. This suggests that some diffs include commits from the base branch. The models and the annotators may both have seen these extra changes, so I did not correct them, but they add noise to both the labels and the predictions.
+
+\textbf{Internal validity.} I tuned the prompt on the dev split, which is separate from the test set, and I only made two changes to it so it would not overfit to 50 PRs. The few-shot examples also come from dev. LLM outputs change between runs. I repeated the Haiku runs three times and the changes were small, but Sonnet and Qwen only have one run each (Qwen always gives the same output). Long diffs were cut for 47 test PRs with Claude and for many more with Qwen. For Haiku, the F1 on the cut PRs (0.62) was close to the F1 on the rest (0.59), but for Qwen the cutting is part of why it is weaker. Because of the parsing issue in Section~IV, every prompt has the description twice, but this is the same for all configurations. In RQ3, an LLM judge rated the explanations and only 10 human ratings check it. While rating, I also asked the AI assistant to explain parts of the diffs I did not know well, so my ratings are not fully independent of Claude. I evaluated the heuristic with the scores that Gong et al.\ released and did not write my own version of it, so there are no differences in implementation, and I got the same number as their paper.
+
+\textbf{External validity.} All PRs come from popular open-source repositories in AIDev-pop, and from five agents as they worked in 2025. Agents change quickly, and private or industrial code may be different. The test set only has 104 inconsistent PRs with a diff, and some types have fewer than ten examples, so the results per type and per agent are not stable.
+
+\textbf{Conclusion validity.} I use paired tests on the same PRs, bootstrap confidence intervals, and the Holm correction for the pairwise comparisons in RQ2. McNemar's test compares accuracy, which is misleading on imbalanced data, so I added McNemar tests for each class and a paired bootstrap test on F1. Qwen was only run on a sample of 150 PRs, so its comparison has less statistical power.
+
+\section{Lessons Learned}
+
+\textbf{Check where a baseline's score comes from.} The heuristic's published F1 made it look like a strong baseline. When I split its correct answers by type, I saw that almost all of them were PRs with no code at all, and that the heuristic picked part of the data. Without this check, my results on the full data would have looked much weaker (0.75 vs.\ 0.65 instead of 0.60 vs.\ 0.11), and for the wrong reason.
+
+\textbf{Matching the human standard was harder than finding problems.} The first prompt did find the inconsistencies, but it also flagged too many other PRs. An LLM reads the whole diff more carefully than a human annotator with limited time, and it reports every omission. Most of my improvement came from writing down the human standard in the prompt, and from giving the model a way to say ``true, but minor'' (\texttt{minor\_issues}) instead of only yes or no.
+
+\textbf{More steps and a bigger model did not help.} I expected the claim-level verification and the larger model to do better. CoVe cost more and did worse, and Sonnet cost 18 times more for the same F1. For this task, the simplest prompt with a few good examples worked best, which also makes it the cheapest option to run on every PR in a CI pipeline.
+
+\textbf{The statistical test has to fit the question.} McNemar's test on accuracy, which I planned in the proposal, would have suggested that the LLMs are no better than a method that catches 6\% of the inconsistencies. Testing F1 directly and splitting the test by class gave results that agree with the confusion matrices.
+
+\textbf{A local model is possible, but the hardware limits it.} A 3B model runs on a 4~GB laptop GPU, but only after changing the memory settings, and it is slow on long diffs. For a local model, the cost is time and context length and not money. On this task the small model was not good enough, and its good result on the dev split did not hold on the test sample.
+
+\section{Conclusion}
+
+I built an LLM-based verifier that checks whether an AI coding agent's PR description matches its code change, and I evaluated it on PRs from the PR-MCI dataset that were labeled by humans. On PRs that contain code, the existing heuristic catches almost nothing (F1 = 0.11). Claude Haiku~5.5 with few-shot prompting reaches F1 = 0.60 and catches three quarters of the inconsistent PRs, for about a tenth of a cent per PR. The larger model and claim-level Chain-of-Verification did not improve F1, and a 3B open-weight model on a laptop was much weaker (F1 = 0.19). The models give the right inconsistency type only about half the time. Their main weakness is false alarms on PRs where the description leaves out details that the human annotators saw as minor. In the future, I would like to combine a simple rule for empty diffs with the LLM for all other PRs, show omissions to the reviewer as information instead of a verdict, and test the tool with real reviewers on new agent PRs.
+
+\section*{AI Use Disclosure}
+
+Following the course AI policy, I used an AI assistant (Claude, by Anthropic, through Claude Code) to help write and debug the code, to discuss the study design and the statistical tests, and to draft and edit this report. The LLMs in the study (Claude Haiku~5.5, Claude Sonnet~5.5 and Qwen2.5-Coder~3B) are what the experiments evaluate. I also used Claude Opus~5.5 as an LLM judge for the explanations in RQ3, as described in Section~V-C. I checked the code, the numbers and the references, and I rated 10 explanations myself to check the judge (with the assistant explaining code I did not know well, as noted in Section~V-E). I am responsible for this work.
+
+\begin{thebibliography}{00}
+\bibitem{li2025se3} H. Li, H. Zhang, and A. E. Hassan, ``The rise of AI teammates in software engineering (SE) 3.0: How autonomous coding agents are reshaping software engineering,'' arXiv:2507.15003, 2025.
+\bibitem{li2026aidev} H. Li, H. Zhang, and A. E. Hassan, ``AIDev: Studying AI coding agents on GitHub,'' in \textit{Proc. 23rd Int. Conf. Mining Software Repositories (MSR)}, 2026, doi: 10.1145/3793302.3797249.
+\bibitem{watanabe2025agentic} M. Watanabe \textit{et al.}, ``On the use of agentic coding: An empirical study of pull requests on GitHub,'' arXiv:2509.14745, 2025.
+\bibitem{gong2026prmci} J. Gong \textit{et al.}, ``Analyzing message-code inconsistency in AI coding agent-authored pull requests,'' in \textit{Proc. 23rd Int. Conf. Mining Software Repositories (MSR)}, 2026, doi: 10.1145/3793302.3793583.
+\bibitem{dhuliawala2024cove} S. Dhuliawala \textit{et al.}, ``Chain-of-verification reduces hallucination in large language models,'' in \textit{Findings of the Association for Computational Linguistics: ACL 2024}, 2024, pp. 3563--3578, doi: 10.18653/v1/2024.findings-acl.212.
+\bibitem{liu2019prdesc} Z. Liu, X. Xia, C. Treude, D. Lo, and S. Li, ``Automatic generation of pull request descriptions,'' in \textit{Proc. 34th IEEE/ACM Int. Conf. Automated Software Engineering (ASE)}, 2019, pp. 176--188, doi: 10.1109/ASE.2019.00026.
+\bibitem{wei2022cot} J. Wei \textit{et al.}, ``Chain-of-thought prompting elicits reasoning in large language models,'' in \textit{Advances in Neural Information Processing Systems (NeurIPS)}, 2022, arXiv:2201.11903.
+\bibitem{brown2020fewshot} T. B. Brown \textit{et al.}, ``Language models are few-shot learners,'' in \textit{Advances in Neural Information Processing Systems (NeurIPS)}, 2020, arXiv:2005.14165.
+\bibitem{hui2024qwen25coder} B. Hui \textit{et al.}, ``Qwen2.5-Coder technical report,'' arXiv:2409.12186, 2024.
+\bibitem{efron1993bootstrap} B. Efron and R. J. Tibshirani, \textit{An Introduction to the Bootstrap}. New York, NY, USA: Chapman \& Hall, 1993.
+\bibitem{mcnemar1947} Q. McNemar, ``Note on the sampling error of the difference between correlated proportions or percentages,'' \textit{Psychometrika}, vol. 12, no. 2, pp. 153--157, 1947, doi: 10.1007/BF02295996.
+\bibitem{holm1979} S. Holm, ``A simple sequentially rejective multiple test procedure,'' \textit{Scandinavian Journal of Statistics}, vol. 6, no. 2, pp. 65--70, 1979.
+\bibitem{zheng2023judge} L. Zheng \textit{et al.}, ``Judging LLM-as-a-judge with MT-Bench and Chatbot Arena,'' in \textit{Advances in Neural Information Processing Systems (NeurIPS)}, 2023, arXiv:2306.05685.
+\bibitem{runeson2009guidelines} P. Runeson and M. H\"ost, ``Guidelines for conducting and reporting case study research in software engineering,'' \textit{Empirical Software Engineering}, vol. 14, no. 2, pp. 131--164, 2009, doi: 10.1007/s10664-008-9102-8.
+\end{thebibliography}
+
+\end{document}

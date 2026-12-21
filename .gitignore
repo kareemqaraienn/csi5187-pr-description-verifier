@@ -1,0 +1,8 @@
+.env
+__pycache__/
+results/cache/
+data/PR-MCI/
+data/*.jsonl
+report/*.aux
+report/*.log
+report/*.out

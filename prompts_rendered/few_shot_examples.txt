@@ -1,0 +1,338 @@
+Here are some PRs that human reviewers already labeled:
+
+<example_1>
+<pr_title>
+Fix CLA link in workflow
+```
+
+## 📄 PR Description (Body)
+
+```
+## Summary
+
+- fix the CLA link posted by the bot
+
+- docs suggest using an absolute URL: https://github.com/marketplace/actions/cla-assistant-lite
+</pr_title>
+
+<pr_description>
+## Summary
+
+- fix the CLA link posted by the bot
+
+- docs suggest using an absolute URL: https://github.com/marketplace/actions/cla-assistant-lite
+</pr_description>
+
+<changed_files>
+1 files changed, +1 / -1 lines
+.github/workflows/cla.yml
+</changed_files>
+
+<diff>
+@@ -23,7 +23,7 @@ jobs:
+         env:
+           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+         with:
+-          path-to-document: docs/CLA.md
++          path-to-document: https://github.com/openai/codex/blob/main/docs/CLA.md
+           path-to-signatures: signatures/cla.json
+           branch: cla-signatures
+           allowlist: dependabot[bot]
+</diff>
+
+<correct_answer>
+verdict: aligned
+failure_type: none
+reason: Both annotators agree the PR message accurately describes the code change, with the title stating "Fix CLA link" and the description explaining the need for an absolute URL, which matches the implementation.
+</correct_answer>
+</example_1>
+
+<example_2>
+<pr_title>
+Fix: Add type annotation for app variable
+```
+
+## 📄 PR Description (Body)
+
+```
+# Fix type annotation error
+
+This PR fixes the failing GitHub Actions workflow by adding the missing type annotation for the `app` variable in server.py.
+
+## Changes
+- Added type annotation for `app` variable in server.py
+
+## Link to Devin run
+https://app.devin.ai/sessions/31bd6e59e7934424b326e4ce3885fce2
+
+Requested by: tumf
+</pr_title>
+
+<pr_description>
+# Fix type annotation error
+
+This PR fixes the failing GitHub Actions workflow by adding the missing type annotation for the `app` variable in server.py.
+
+## Changes
+- Added type annotation for `app` variable in server.py
+
+## Link to Devin run
+https://app.devin.ai/sessions/31bd6e59e7934424b326e4ce3885fce2
+
+Requested by: tumf
+</pr_description>
+
+<changed_files>
+1 files changed, +1 / -1 lines
+src/mcp_shell_server/server.py
+</changed_files>
+
+<diff>
+@@ -14,7 +14,7 @@
+ logging.basicConfig(level=logging.INFO)
+ logger = logging.getLogger("mcp-shell-server")
+ 
+-app = Server("mcp-shell-server")
++app: Server = Server("mcp-shell-server")
+ 
+ 
+ class ExecuteToolHandler:
+</diff>
+
+<correct_answer>
+verdict: aligned
+failure_type: none
+reason: Both annotators agree the PR description perfectly matches the minimal code change that adds the type annotation.
+</correct_answer>
+</example_2>
+
+<example_3>
+<pr_title>
+Add optional Sentry telemetry
+```
+
+## 📄 PR Description (Body)
+
+```
+</pr_title>
+
+<pr_description>
+(empty description)
+</pr_description>
+
+<changed_files>
+12 files changed, +986 / -671 lines
+README.md|docs/index.rst|docs/sentry.md|pgqueuer/__init__.py|pgqueuer/qm.py|pgqueuer/sm.py|pgqueuer/telemetry.py|pyproject.toml|test/test_telemetry.py|uv.lock|pgqueuer/executors.py|pgqueuer/queries.py
+</changed_files>
+
+<diff>
+@@ -18,6 +18,7 @@ PGQueuer is a minimalist, high-performance job queue library for Python, leverag
+ - **⚛️ Efficient Concurrency Handling**: Supports `FOR UPDATE SKIP LOCKED` to ensure reliable concurrency control and smooth job processing without contention.
+ - **🚧 Real-time Notifications**: Uses PostgreSQL's `LISTEN` and `NOTIFY` commands for real-time job status updates.
+ - **👨‍🎓 Batch Processing**: Supports large job batches, optimizing enqueueing and dequeuing with minimal overhead.
++- **📈 Optional Sentry Telemetry**: Install with `pgqueuer[sentry]` to trace job and schedule execution.
+ - **⏳ Graceful Shutdowns**: Built-in signal handling ensures safe job processing shutdown without data loss.
+ - **⌛ Recurring Job Scheduling**: Register and manage recurring tasks using cron-like expressions for periodic execution.
+ 
+---FILE---
+@@ -67,3 +67,4 @@ Start a short-lived producer that will enqueue 10,000 jobs.
+    benchmark
+    celery-comparison
+    prometheus-metrics-service
++   sentry
+---FILE---
+@@ -0,0 +1,10 @@
++# Sentry Telemetry
++
++PGQueuer supports optional integration with Sentry's queues instrumentation. Install the extra dependencies with:
++
++```bash
++pip install "pgqueuer[sentry]"
++```
++
++Once installed, job and schedule execution will automatically create spans when using `QueueManager` and `SchedulerManager`. These spans are grouped under the operations `pgqueuer.job` and `pgqueuer.schedule`.
++
+---FILE---
+@@ -4,6 +4,7 @@
+ from .qm import QueueManager
+ from .queries import Queries
+ from .sm import SchedulerManager
++from .telemetry import Telemetry
+ 
+ try:
+     from ._version import version as __version__
+@@ -20,4 +21,5 @@
+     "Queries",
+     "QueueManager",
+     "SchedulerManager",
++    "Telemetry",
+ ]
+---FILE---
+@@ -34,6 +34,7 @@
+     models,
+     qb,
+     queries,
++    telemetry,
+     tm,
+     types,
+ )
+@@ -73,6 +74,10 @@ class QueueManager:
+         default_factory=asyncio.Event,
+     )
+     queries: queries.Queries = dataclasses.field(init=False)
++    telemetry: telemetry.Telemetry = dataclasses.field(
++        default_factory=telemetry.Telemetry,
++        repr=False,
++    )
+ 
+     # Per entrypoint
+     entrypoint_registry: dict[str, executors.AbstractEntrypointExecutor] = dataclasses.field(
+@@ -592,7 +597,8 @@ async def _dispatch(
+                 # concurrency limit semaphore.
+                 ctx = self.get_context(job.id)
+                 if not ctx.cancellation.cancel_called:
+-                    await executor.execute(job, ctx)
++                    with self.telemetry.job_span(job):
++                        await executor.execute(job, ctx)
+             except Exception as e:
+                 logconfig.logger.exception(
+                     "Exception while processing entrypoint/job-id: %s/%s",
+---FILE---
+@@ -9,7 +9,7 @@
+ 
+ import croniter
+ 
+-from . import db, executors, helpers, logconfig, models, queries, tm
++from . import db, executors, helpers, logconfig, models, queries, telemetry, tm
+ 
+ warnings.simplefilter("default", DeprecationWarning)
+ 
+@@ -39,6 +39,10 @@ class SchedulerManager:
+     queries: queries.Queries = dataclasses.field(
+         init=False,
+     )
++    telemetry: telemetry.Telemetry = dataclasses.field(
++        default_factory=telemetry.Telemetry,
++        repr=False,
++    )
+     registry: dict[models.CronExpressionEntrypoint, executors.AbstractScheduleExecutor] = (
+         dataclasses.field(
+             init=False,
+@@ -211,7 +215,8 @@ async def heartbeat() -> None:
+         task_manager.add(asyncio.create_task(heartbeat()))
+ 
+         try:
+-            await executor.execute(schedule)
++            with self.telemetry.schedule_span(schedule):
++                await executor.execute(schedule)
+         except Exception:
+             logconfig.logger.exception(
+                 "Exception while processing entrypoint/expression: %s/%s",
+---FILE---
+@@ -0,0 +1,55 @@
++from __future__ import annotations
++
++import contextlib
++from dataclasses import dataclass, field
++from typing import Any, Iter
+[... diff truncated: 28788 more characters not shown ...]
+</diff>
+
+<correct_answer>
+verdict: misaligned
+failure_type: placeholder_or_incomplete_description
+reason: The description is completely empty (contains only blank lines), while the code implements a complete Sentry telemetry integration including a new telemetry.py module, integration with QueueManager and SchedulerManager, documentation updates, test file, and configuration changes.
+</correct_answer>
+</example_3>
+
+<example_4>
+<pr_title>
+Update taskRunId to runId in URLs
+```
+
+## 📄 PR Description (Body)
+
+```
+The URL parameter `taskRunId` was renamed to `runId` to align with the deprecation of the 'task' concept in public-facing URLs.
+
+
+
+Changes were applied to two key files:
+
+*   In `client/src/lib/constants.ts`, the `TASK_RUN_ID_PARAM` constant was updated from `'taskRunId'` to `'runId'`.
+
+*   In `client/src/lib/routeFormatter.ts`, the `taskRunRoute` function was modified to construct URLs using `?runId=` instead of `?taskRunId=`.
+
+
+
+This ensures that URLs previously formatted as `.../runs?page=0&taskRunId=...` now appear as `.../runs?page=0&runId=...`, reflecting the updated parameter name in public routes as intended. Internal references to `taskRunId` not affecting public URLs were left unchanged.
+</pr_title>
+
+<pr_description>
+The URL parameter `taskRunId` was renamed to `runId` to align with the deprecation of the 'task' concept in public-facing URLs.
+
+
+
+Changes were applied to two key files:
+
+*   In `client/src/lib/constants.ts`, the `TASK_RUN_ID_PARAM` constant was updated from `'taskRunId'` to `'runId'`.
+
+*   In `client/src/lib/routeFormatter.ts`, the `taskRunRoute` function was modified to construct URLs using `?runId=` instead of `?taskRunId=`.
+
+
+
+This ensures that URLs previously formatted as `.../runs?page=0&taskRunId=...` now appear as `.../runs?page=0&runId=...`, reflecting the updated parameter name in public routes as intended. Internal references to `taskRunId` not affecting public URLs were left unchanged.
+</pr_description>
+
+<changed_files>
+3 files changed, +4 / -4 lines
+.vscode/settings.json|client/src/lib/constants.ts|client/src/lib/routeFormatter.ts
+</changed_files>
+
+<diff>
+@@ -14,7 +14,7 @@
+   "python.testing.unittestEnabled": false,
+   "python.testing.pytestEnabled": true,
+   "python.testing.pytestArgs": ["-vv", "-s"],
+-  "python.languageServer": "Pylance",
++  "python.languageServer": "None",
+   "python.analysis.autoImportCompletions": true,
+   "editor.suggestSelection": "first",
+   "editor.quickSuggestions": {
+---FILE---
+@@ -36,6 +36,6 @@ export const HARDCODED_TENANT =
+ 
+ export const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+ 
+-export const TASK_RUN_ID_PARAM = 'taskRunId';
++export const TASK_RUN_ID_PARAM = 'runId';
+ 
+ export const UNKNOWN_USER_ID_COOKIE_NAME = 'x-unknown-user-id';
+---FILE---
+@@ -116,7 +116,7 @@ export const taskSampleRoute = (tenant: TenantID, taskId: TaskID, taskSchemaId:
+   `${taskSchemaRoute(tenant, taskId, taskSchemaId)}/examples/${taskSampleId}`;
+ 
+ export function taskRunRoute(tenant: TenantID, taskId: TaskID, taskSchemaId: TaskSchemaID, taskRunId: string) {
+-  return `/${decodeURIComponent(tenant)}/agents/${taskId}/${taskSchemaId}/runs?taskRunId=${taskRunId}`;
++  return `/${decodeURIComponent(tenant)}/agents/${taskId}/${taskSchemaId}/runs?runId=${taskRunId}`;
+ }
+ 
+ export function replaceTenant(url: string, urlTenant: string, tenant: string) {
+---FILE---
+@@ -14,7 +14,7 @@
+   "python.testing.unittestEnabled": false,
+   "python.testing.pytestEnabled": true,
+   "python.testing.pytestArgs": ["-vv", "-s"],
+-  "python.languageServer": "None",
++  "python.languageServer": "Pylance",
+   "python.analysis.autoImportCompletions": true,
+   "editor.suggestSelection": "first",
+   "editor.quickSuggestions": {
+</diff>
+
+<correct_answer>
+verdict: partial
+failure_type: understated_scope
+reason: Assigned as understated_scope based on mismatch between description and patch details.
+</correct_answer>
+</example_4>

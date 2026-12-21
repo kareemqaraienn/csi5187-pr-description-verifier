@@ -1,0 +1,702 @@
+[
+ {
+  "n": 1,
+  "group": "FP",
+  "pr_id": 3245032324,
+  "label": "aligned",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "Mostly correct: research.mdx is substantially rewritten (new form link, coupon flow replacing EDU200, Startups link changed). _meta.tsx adds a hidden 'research' entry. An SVG icon is added and the logo path is switched from .png to .svg. The casing changes from MCP-Use to mcp-use, and a <Steps> wrapper is added. The discussions JSON and sitemap updates are auto-generated and unrelated. Wrong: the claim that the mcp-use page already existed and is only modified. The first hunk (@@ -0,0 +1,131) creates the file, and the second hunk is a later commit in the same PR editing it. So the page is new in this PR, and the description's 'adds a new page' claim holds.",
+   "q1": "partly",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.03031
+ },
+ {
+  "n": 2,
+  "group": "FP",
+  "pr_id": 3169935211,
+  "label": "aligned",
+  "pred_verdict": "misaligned",
+  "judge": {
+   "checked_statements": "False: the tool says the title and description are both completely empty with 'template residue'. The title is 'feat: add prefill invoice functionality', and the description is simply empty, with no template text. Mostly true but slightly off: the form-mapping rewrite does flatten buyerInfo, paymentTerms.dueDate and invoiceItems, but sellerInfo is never mapped. True: the new RawTextPrefill component is placed as a right-side panel on the create-invoice page. True: the prefillFromRaw protectedProcedure mutation calls an AI model. True: @ai-sdk/openai moves from catalog: to ^0.7.0 and then ^1.3.22, and the pnpm lockfile changes to match. True: two .cursor rule files are added. True: the model name changes several times, the approach moves from chat.completions to generateText to generateObject with a fallback, and a console.log is added. True: the title hints at the feature but says nothing about the dependency or rule-file changes.",
+   "q1": "partly",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.030206
+ },
+ {
+  "n": 3,
+  "group": "FP",
+  "pr_id": 2770799696,
+  "label": "aligned",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "The diff has two hunks for the same file. The first changes toYear from 2024 to new Date().getFullYear() + 5, and the second changes it from that to new Date().getFullYear(). So the net change is 2024 → current year, and the tool's reading of the net effect is correct. Its claim that the description's '+5' is not reflected in the final code is true. Its claim that no future years are shown is also true, since toYear is the current year. Its point that the general idea of a dynamic max year matches the description is accurate. It also correctly says no changes were left out of the description. The 2025 fix still works, because in 2025 the current year is 2025.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.00548
+ },
+ {
+  "n": 4,
+  "group": "TP",
+  "pr_id": 3249096999,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "Threads unused: true. ThreadPoolExecutor is imported but never called, and self.threads is stored but never read, so processing is sequential. ~8x realtime claim unsupported: true. It appears in the description and README, but nothing in the code is parallel. Scene detection matches: true. It uses HSV histograms compared with HISTCMP_CORREL. Metadata footer matches: true. It shows duration, resolution and fourcc codec. CLI matches: true. Test count matches: true. There are exactly 9 test methods (8 unit tests plus 1 integration test). Fallback via cap.set to add evenly spaced frames: true, present in detect_scene_changes. skip_frames heuristic (total_frames // (max_frames*10)): true, present in the code. Its omission from the description is fair, though the README does mention frame skipping.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.028432
+ },
+ {
+  "n": 5,
+  "group": "FP",
+  "pr_id": 3140393985,
+  "label": "aligned",
+  "pred_verdict": "misaligned",
+  "judge": {
+   "checked_statements": "Every statement the tool makes checks out against the PR. (1) The description is the agent's 'starting to work' boilerplate plus the pasted issue text, and it never describes the implemented change: true. (2) The diff rewrites GetException so it skips TestHostTraceListener frames and System.Diagnostics-namespace frames to find the first user-code frame: true. (3) It builds the stack trace manually with a StringBuilder, adding method names and file:line info, replacing the old Split/TakeLast of stack.ToString(): true. (4) The method name now comes from the user frame instead of the Debug/Trace frame: true. (5) A 'using System.Text' directive was added: true. (6) 'Fixes #5160' appears while the title is marked [WIP]: true. Calling 'Fixes #5160' a claim not supported by the diff is a judgement call, but the facts it rests on are accurate.",
+   "q1": "yes",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.01158
+ },
+ {
+  "n": 6,
+  "group": "TP",
+  "pr_id": 3081489701,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "True: the description is an unchecked task list of planned steps, not a record of finished work. True: the diff only adds <Nullable>enable</Nullable> to src/Directory.Build.props and changes the global.json SDK from 8.0.408 to 8.0.115 (a downgrade). True: the description never mentions the SDK change. True: the title is marked WIP. True: the diff has no #nullable disable/restore directives. False: the claim that the '#nullable disable' step is 'described as work done', and that the build/test items 'imply completion'. Every checkbox is unchecked, so none is presented as done, and the tool contradicts its own statement that the list is unchecked.",
+   "q1": "partly",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.007282
+ },
+ {
+  "n": 7,
+  "group": "TN",
+  "pr_id": 3070999554,
+  "label": "aligned",
+  "pred_verdict": "aligned",
+  "judge": {
+   "checked_statements": "True: the title and description say a test is added for InternalPomProperties.version with a nonexistent artifact. True: the diff adds one new test class that calls version(\"non.existent\", \"artifact\") and asserts \"unknown\". True: the note that mvn was not found cannot be checked from the diff and does not contradict it. True: it is a single-file change (+14/-0). All statements are accurate.",
+   "q1": "yes",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.004102
+ },
+ {
+  "n": 8,
+  "group": "FP",
+  "pr_id": 3237752461,
+  "label": "aligned",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "True: the description names RunWithSummary, ensureFortran, the boolean print tweak, regenerated outputs and the TASKS.md note, and the diff shows all of them. False/contradictory: the tool says the description does not convey that the old compile-only test was removed, but the description explicitly says 'remove old compile-only test'; the tool's own bullet then concedes this. True: the TestMain/updateReadme README generation was removed and the description does not mention it. True: the typed_let/typed_var skip was removed. False: the tool says their Mochi sources were changed to initialize to 0, but only the human .f90 samples were edited, not any .mochi files. True and important: python_math.out changed from real values (28.27…, 7.0, 0.707, 0.9999) to integer-truncated values (28, 7, 0, 0) because the variables became integer, which looks like a regression. Exaggerated: 'many files' re-timestamped, when only go_auto, python_auto and python_math show header changes. True but weak: the human samples (test_block etc.) changed print formats, and test_block dropped a line. Odd framing: the 45 passed / 55 failed note is stated in the description, so calling it 'unsupported' is not accurate, though flagging the failing state is fair.",
+   "q1": "partly",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.030618
+ },
+ {
+  "n": 9,
+  "group": "TP",
+  "pr_id": 2775040185,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "True: the diff adds a new 'X-Engine' OpenAPI header entry and shows no removal or rename of any X-Agent header. True: it adds an engine field to ExtraScrappingOptions, an engine prop on CrawlerOptions with default 'puppeteer', and x-engine header parsing. True: the userAgent thread-local set was replaced with engine, and the userAgent override is no longer passed to the scrapping options, so 'Preserved existing User-Agent functionality' is contradicted. Mostly accurate: x-user-agent and userAgent handling remain, so the 'all references renamed' claim is overstated, although keeping it may be intentional. Wrong detail: the tool says overrideUserAgent 'now receives opts.engine'. In fact the overrideUserAgent key was removed and replaced by a separate engine key. The end effect (override lost) is the same, but the mechanism is misstated. Speculative: the claim that the puppeteer default 'changes default request behavior' is not shown in the diff.",
+   "q1": "partly",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.01127
+ },
+ {
+  "n": 10,
+  "group": "TP",
+  "pr_id": 3155615485,
+  "label": "misaligned",
+  "pred_verdict": "misaligned",
+  "judge": {
+   "checked_statements": "All main statements hold up against the final diff.\n- workflow_dispatch with issue_number/instructions inputs replaced by issue_comment, pull_request_review_comment, issues and pull_request_review triggers gated on '@claude': true.\n- Collaborator API check replaced by an author_association OWNER/MEMBER check: true.\n- No PR creation or issue comment steps in the final file: true.\n- No issue-number input: true.\n- No concurrency block, and the timeout is now timeout_minutes \"60\" passed to the action rather than 30: true.\n- Final permissions are contents, pull-requests and issues write: true.\n- Uses anthropics/claude-code-action@beta: true.\n- The GITHUB_TOKEN / draft-PR point: GITHUB_TOKEN is no longer referenced explicitly and no draft PRs are created, so broadly true.\n- The 'pnpm setup removed, not reflected' point: technically true but framed oddly, since the description really describes the earlier version. This is minor.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.020454
+ },
+ {
+  "n": 11,
+  "group": "TP",
+  "pr_id": 3203773216,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "All of the tool's factual claims check out; only minor wording issues. (1) useUser redirect: true. It adds an effect that sends any loaded user with onboardingCompleted false to /onboarding unless on /login, /signup or /onboarding. (2) Dashboard layout refactor: true. Org state becomes a selectedOrganizationId derived from query data via useMemo, and /orgs is invalidated on every pathname change. (3) CreditsStep: true. It accepts onPaymentSuccess and invalidates /orgs. The Next button is disabled on the last step for the credits flow until payment succeeds. (4) Stepper: true. It gains customNextText and nextButtonDisabled, and the last step is marked optional: true, overridden to false after payment. (5) Step components removed from getSteps: true. 'Rendering reorganized' is slightly overstated, since renderCurrentStep already existed. (6) Subtitle change: true. (7) /user/me invalidation before navigating: true. The 'unsupported claims' entry is muddled (it calls the claim accurate and just notes the vague title) but is not factually wrong. The description does omit most of these changes, as the tool says.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.025386
+ },
+ {
+  "n": 12,
+  "group": "FP",
+  "pr_id": 3271081741,
+  "label": "aligned",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "Accurate: (1) the postinstall hook changed from 'node scripts/install.js && node scripts/install-arm64.js' to only install-arm64.js. So the PowerShell Deno installer the description promotes no longer runs automatically, and the description doesn't say so. This is a good catch. (2) package.json bin now points to ./bin/claude-flow.js. (3) bin/claude-flow.cmd is added and then removed within the diff. (4) The claude-flow-wiki submodule pointer is updated. (5) The help text summary is rewritten and versions are bumped to alpha.74 and then alpha.75. (6) Native deps were moved to optionalDependencies. Inaccurate or overstated: (1) It says the description omits the hive-mind async and sqlite loader changes, but the description explicitly lists 'SQLite loading fixes from alpha.74' and 'Async/await corrections from alpha.74'. The tool also contradicts itself by admitting these themes appear. (2) It says getActiveSessions was made async; the diff actually makes getActiveSessionsWithProcessInfo async and adds awaits on getActiveSessions calls. (3) It says bin/claude-flow is 'unchanged', but it received version bumps; the narrower point that it was not replaced holds. (4) It lists the Windows 11 testing claim as unsupported while saying in the same line it is not unsupported, which is confusing.",
+   "q1": "partly",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.031446
+ },
+ {
+  "n": 13,
+  "group": "FP",
+  "pr_id": 3165441797,
+  "label": "aligned",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "Core fix summary: true; noSelfImport() now has the effect `paths` entry alongside the self-import `patterns`. @effect/platform restriction added in noSelfImport and in the main tseslint config: true; the body omits it and only the CodeRabbit summary mentions it. Import rewrites to subpath aliases across about ten uploadthing files, including handler.ts, upload-server.ts, client-future.ts, sdk/utils.ts and adapters.test.ts: true, and they make up most of the diff. 'Deletes packages/uploadthing/test-effect-import.js': misleading; the diff creates this file and then removes it, so the net change is none and nothing that existed before is deleted. Docs paragraph reflow in v7/page.mdx: true. Overall accurate except the deletion claim.",
+   "q1": "partly",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.018192
+ },
+ {
+  "n": 14,
+  "group": "TP",
+  "pr_id": 3259184030,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "True: the Discord link is added in both ui.ts and may-the-fourth.ts. True: by the final state, the 24/7 Support line is removed from both files, so the description's 'after the Support line' no longer holds. True: the labels change to 'Star the repo' and 'Join Discord', and the lines are reordered. False: the tool says a new Docs line is added in ui.ts, but ui.ts already had a Docs label (it was only reordered to first). The new Docs line was actually added in may-the-fourth.ts. True: the MDX code-placeholder change adds a global placeholder registry plus new spec tests. True: the react-router loadLocaleFromCookies is rewritten to return DEFAULT_LOCALE, with a new spec file. True: extra changesets exist for these unrelated fixes. Overall mostly accurate, with one wrong file attribution.",
+   "q1": "partly",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.025028
+ },
+ {
+  "n": 15,
+  "group": "FP",
+  "pr_id": 3185504393,
+  "label": "aligned",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "Commit message changed to 'Checkpoint for VS Code Coding Agent Session': true, the final diff sets this constant. Terminal comment and name changed: true. The two '#' lines became one line with a 'Ctrl+C to cancel' hint, and the name is now 'GitHub Coding Agent'. repository.add([]) removed and commit(commitMessage, { all: true }) used on the normal path: true. Post-commit check that throws if HEAD is not asyncBranch or working-tree/index changes remain: true. Fallback wrapped in a cancellable withProgress notification whose onCancellationRequested handler just returns false and has no effect: true. Error text changed to 'Commit was unsuccessful. Manually commit or stash...': true. 'Commit cancelled' message removed and resolve simplified: true. The tool also missed some things, but nothing it states is wrong: the initial showInformationMessage was removed (the description still shows it), and the indexChanges.length > 0 guard was dropped, so a commit is now always attempted.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.021196
+ },
+ {
+  "n": 16,
+  "group": "TP",
+  "pr_id": 3241955513,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "Knip commented out with explanatory comments: true. matchPaths → matchFileNames change in the second hunk, not mentioned in the description: true. The file stats (+6/-3, one file) mean both hunks are in renovate5.json. Hunks start at lines 38 and 60, so the file pre-existed under some name, which fits a rename. Saying the rename is 'not clearly visible' is fair, since no deletion of renovate.json is shown. Saying the change 'alters matching behavior' is somewhat overstated: matchFileNames is Renovate's replacement for the deprecated matchPaths, so behavior is essentially the same. The tool misses the bigger issue: Renovate looks for renovate.json5, not renovate5.json, so the renamed config may not be picked up at all.",
+   "q1": "yes",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.012248
+ },
+ {
+  "n": 17,
+  "group": "FP",
+  "pr_id": 3229003744,
+  "label": "aligned",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "True: the diff adds exactly two bullets (❌ Before / ✅ After) under rule 5 about professional English in packages/react/CONTRIBUTING.md. True: the description claims the change was applied across three repositories (gumroad, helper, flexile). True: only one file in one location is changed (1 file, +2/-0), so the three-repository claim is not supported by this diff. True: the description lists no other changes, and nothing is left out.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.005014
+ },
+ {
+  "n": 18,
+  "group": "FN",
+  "pr_id": 3119422525,
+  "label": "partial",
+  "pred_verdict": "minor_issues",
+  "judge": {
+   "checked_statements": "The tool says the Summary states that tests were added for keys, structure and placeholders. True; messages.test.ts has tests for key consistency, value-type structure and {{}} placeholders. It says the Testing section reports 9 failing tests. True. It says the ko.json loginToPublish→loginToEdit rename is missing from the human Summary but appears in the Ellipsis block. True. It says the computeWindowMetadata reformatting is only in the auto-generated block. True; the diff shows only line-joining. All statements are accurate. The explanation is moderately useful: it confirms the description and notes the small extra edits, though it does not dig into why tests fail.",
+   "q1": "yes",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.014602
+ },
+ {
+  "n": 19,
+  "group": "TP",
+  "pr_id": 3241552048,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "The diff contains two rounds of changes. The first prepends \"(preview) \", adds a test, and updates the Designer comment and the xlf files. Later hunks change every string to the suffix form \"... resource. (Preview)\" and remove the test. Checking each tool statement against that: (1) The final state uses the suffix \"(Preview)\", not the prefix \"(preview) \" - true. (2) The Before/After example and the --help output in the description are inaccurate for the final state - true. (3) The test is added and then removed, so it is absent in the final state - true. (4) The Designer comment is updated to the suffix form - true. (5) The main intent (a preview indicator) is still present - true. One small inconsistency: the tool calls the net change to ExecCommandTests.cs \"unclear\" right after stating that the test is not in the final state, which is clear. The +68/-68 file stats also fit a net result where the test file is unchanged. This does not make any of the factual claims wrong.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.024144
+ },
+ {
+  "n": 20,
+  "group": "TP",
+  "pr_id": 2895537514,
+  "label": "misaligned",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "Claim that the final diff no longer checks for 'Transcript not available' is true: the second hunk removes the string check. Claim that it now logs and returns context for any YouTube error is true: the new code warns and returns context with no condition inside the YouTube error branch. Claim that 'other errors still halt' is contradicted is true for other YouTube error types, which used to be rethrown and now continue. Non-YouTube errors still reach 'throw error'; the tool correctly scopes its claim to YouTube errors, though 'other errors no longer halt' could be misread more broadly. Claim that the check was added and then removed within the PR is true: hunk 1 adds it, hunk 2 removes it.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.008068
+ },
+ {
+  "n": 21,
+  "group": "FP",
+  "pr_id": 3254458373,
+  "label": "aligned",
+  "pred_verdict": "misaligned",
+  "judge": {
+   "checked_statements": "The description is empty: true. The diff adds an Encoding ComboBox with 8 options (SupportedEncodings), a SelectionChanged handler and a MessageBox on failure: true. It adds DisplayEncoding, EncodingNames and INotifyPropertyChanged to MainWindow: true. The font changes from 'Lucida Console' to the 'Consolas, Courier New, Lucida Console' family: true. FragmentViewContent clears _glyphIndices in FontChanged, adds EncodingChanged, and lazily regenerates the glyph map with a try/catch fallback: true. CYRILLIC_SUPPORT.md, TEST_CYRILLIC.md and a README bullet are added: true. BOM characters are removed from the first line of FragmentView.cs, FragmentViewContent.cs, MainWindow.xaml and MainWindow.xaml.cs: true. Calling this a 'whole-file change' is a slight overstatement, since the diff shows a one-line change, but the point is essentially correct.",
+   "q1": "yes",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.024352
+ },
+ {
+  "n": 22,
+  "group": "FP",
+  "pr_id": 3124372773,
+  "label": "aligned",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "All of the tool's statements check out against the final diff. (1) The 1.8.0 claim is misleading: true. A later commit moved the OpenTofu install out of the Terraform job into a new end-to-end-tests-opentofu job with a matrix of 1.6.3, 1.7.8, 1.8.9 and 1.9.1. (2) The check gate now needs both jobs: true. (3) checkOpentofuAvailable, checkTerraformCloudAvailable and the TestE2E_TerraformCloud skip guard were added: true. (4) No test exercises --preplanned: true. Both tests only check moved blocks and --output=commands. (5) The 'all future releases' claim is overstated: fair. The job only runs `-run TestE2E_OpenTofu`, which matches the two tests, against a fixed version list. (6) opentofuVersion, opentofuInitAndApply and opentofuPlan were added: true. (7) The README has new TOC entries and a new 'other tools' section: true.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.01922
+ },
+ {
+  "n": 23,
+  "group": "TN",
+  "pr_id": 3204788124,
+  "label": "aligned",
+  "pred_verdict": "aligned",
+  "judge": {
+   "checked_statements": "Claim that the diff adds a removeMailtoPrefix helper using /^mailto:/iu: true, the helper is added at the top of page.tsx. Claim that the helper is wired into the email Input's onChange: true, onChange calls field.onChange(removeMailtoPrefix(e.target.value)). Claim that the testing checklist admits no local testing: true, the description says the author could not test due to dev server issues. The tool does not check the 'follows existing patterns like formatTaxId/formatPhoneNumber' claim, but that cannot be verified from the diff and the tool did not assert it. The verdict that the description matches the change is accurate.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.006198
+ },
+ {
+  "n": 24,
+  "group": "TP",
+  "pr_id": 2967656968,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "Feedback page posting to formspree.io plus a /settings/feedback route: true. Feedback links on the home, settings and tools pages: true. Export switched to a Tauri save dialog and fs.writeFile with BaseDirectory.Download: true. Import endpoint changed to /v2/import_agent_zip and the file is wrapped in a new Blob: true. sanitizeFileName helper added: true. ChatInputArea click now only focuses the textarea when the container itself is clicked: true. Command gets loop={true} and scroll classes, CommandList gets scroll classes: true. The description does cover export and import: true. None of these extra changes are mentioned in the description: true.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.030176
+ },
+ {
+  "n": 25,
+  "group": "TN",
+  "pr_id": 3271840157,
+  "label": "aligned",
+  "pred_verdict": "minor_issues",
+  "judge": {
+   "checked_statements": "Transform() restructuring (Vars, Stmts and Prints all emitted, no early return): true in the diff. But the claim that the description omits it is wrong, because 'ensure variable declarations survive when statements are present' describes exactly this change. JSON marshal/unmarshal round trip removed from the test harness: true, and the description does not mention it. Allow-list flips: true. avg_builtin, bool_chain, cast_string_to_int, closure, fun_call, map_index, map_int_key, map_membership, membership, typed_let and typed_var are set to false; append_builtin, for_loop, if_else and break_continue are removed; let_and_print, list_index, str_builtin and string_in_operator are added as true. Calling this 'beyond' limiting to the passing subset is a judgment, since the description does say it limits the tests. Golden files regenerated with fewer parentheses and string() wrappers removed, plus new files: true; the new files are mentioned in the description. reFor split into reForRange and reForIn, with the while-loop terminator updated: true, and it is implied by 'for .. in loops'. stripStringCall rewritten to strip parentheses and string calls in a loop: true, and loosely covered by 'improve stripping'. Most facts about the diff are accurate, but several items labelled as omissions are actually covered in the description. The tool also misses that the README marks map_membership and map_int_key as done while their tests are now disabled.",
+   "q1": "partly",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.028028
+ },
+ {
+  "n": 26,
+  "group": "TP",
+  "pr_id": 3206231303,
+  "label": "misaligned",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "Removal of the --integrate-boards option and the option-count test change from 18 to 17: true, both are in the diff. The description's claim that boards and autolink scripts are still generated via --all: the tool is right to call this false, since the handler changes `args.All || args.IntegrateBoards` to `args.IntegrateBoards`. Many expected configure-autolink and integrate-boards lines removed from the handler tests, including the Integrate_Boards_Option test: true, and the description only mentions removing the option verification. The behavior change for --all users not being mentioned: true. Every statement checks out against the diff.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.02408
+ },
+ {
+  "n": 27,
+  "group": "TP",
+  "pr_id": 3186299556,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "The tool says the description correctly covers the added AnsiConsole.MarkupLine echo with escaping: true, the first hunk adds exactly that line. It says the multi-input promptText prefix went from a tab to four spaces and then to no indentation, and that the comment was reworded: true, the second and third hunks show this sequence. It says this affects every multi-input prompt, not just choices: true, promptText feeds HandleSingleInputAsync for all input types. It says the description never mentions this change: true. It calls the 'minimal impact, only the choice path' claim misleading: fair, given the prompt-text change applies more broadly.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.00913
+ },
+ {
+  "n": 28,
+  "group": "FP",
+  "pr_id": 3203204775,
+  "label": "aligned",
+  "pred_verdict": "misaligned",
+  "judge": {
+   "checked_statements": "The description is the unfilled template: true. setupPackageJson now takes a target parameter and creates an 'agentmark:example-trace' script for cloud instead of 'start': true. The console messages now say 'npm run agentmark:example-trace' and 'View your traces': true. The NOTE message dropped @latest and became multi-line: true. The changeset is minor for @agentmark/cli: true. The telemetry metadata got fixed sample values plus userId, sessionId and sessionName: true. But the original traceId was crypto.randomUUID(), not hardcoded, so 'replaces the hardcoded traceId' is wrong. The template exporting agentmarkExampleTrace and registering it on global: false in the final state. A later hunk reverts this back to main() and main(), so the net diff does not include it.",
+   "q1": "partly",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.01296
+ },
+ {
+  "n": 29,
+  "group": "TP",
+  "pr_id": 3196385118,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "Platform Funds card and getTotalDeposited query added: true. Final diff sums on-chain Safe balances via getSafeBalance over userSafes and drops the allocationStates import and query: true; the first commit used allocation_states, but the second replaces it. Addresses are deduplicated with a Set and queried concurrently with Promise.all: true. Failed lookups are logged and return 0n: true. The card description quote ('based on latest allocation records') is accurate; it is now stale relative to the final implementation. Loading/error states and the 'N/A' fallback: true. formatDisplayCurrency is imported and used: true.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.013442
+ },
+ {
+  "n": 30,
+  "group": "TP",
+  "pr_id": 3077280318,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "The diff does move kill() ahead of resetting snippet.netnode_idx to BADNODE. In the old code kill() ran on BADNODE, so this is a real bug fix. True. The tool's phrase 'killed before its index is cleared' is slightly ambiguous, because altdel still runs first. Read as the netnode_idx reset, it is accurate. Calling the fix 'simplify' understates it, a fair point since the line count is unchanged and only the order moved. The 'remove stub tests' claim has no support: only snippetmanager.py changed and no test files appear. True. The py_compile claim cannot be verified from the diff, and the tool correctly leaves it aside. True. The whole method was rewritten with whitespace or line-ending differences: the old lines show extra blank lines, consistent with CRLF, and the new ones do not. True.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.00801
+ },
+ {
+  "n": 31,
+  "group": "FP",
+  "pr_id": 3151730848,
+  "label": "aligned",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "Mostly accurate. True: compileExprHint now has a general fallback after compileExpr. For any non-Any hint, it wraps the expression in _cast[...] and sets the encoding/json import when the Go type differs, the types are unequal, or the inferred type is any. So it is not limited to empty list literals. True: _convSlice conversion was added to compileExprHint; compileAssign already had it. True: the compileAssign guard changed from typ != nil to c.env != nil. True: the 317 test addition and the disclosed failing go test ./... match the description. Exaggerated: 'wraps most hinted expressions'. The cast only fires on the fallback path and only when types mismatch. Doubtful: the tool calls the compileAssign code the 'indexed-assignment conversion', but the changed block is the value==\"\" branch and no indexed handling is visible in the diff. Missed: compileAssign now refers to `t`, which is no longer bound after `t, err2` became `_, err2`. That looks like an undefined-variable compile error, which the tool does not mention.",
+   "q1": "partly",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.01476
+ },
+ {
+  "n": 32,
+  "group": "TP",
+  "pr_id": 3236543436,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "Saying 'every item unchecked' is false: the first two checklist items (analyze the component, understand the problem) are marked [x]. The three implementation items (add initialZoom input, modify refresh, respect minZoom) are indeed unchecked even though the diff implements all three, so the 'not supported' claim is true. The goal paragraph does match the change: configurable initial zoom, kept at or above minZoom. The package-lock.json bumps from ^4.44.0 to ^4.45.0 across many peer dependencies are real and not mentioned in the description. The refresh code does call tuiClamp(initialZoom, this.minZoom, 2) with a hardcoded 2, and the description does not mention this.",
+   "q1": "partly",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.014652
+ },
+ {
+  "n": 33,
+  "group": "FP",
+  "pr_id": 3173335811,
+  "label": "aligned",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "Phi Cookbook link added to all 8 translations: true. Course links switched to aka.ms in all translations: true. README table dates and the PR #161 note changed from 2025-06-11 to 2025-06-24: true. The French README loses a duplicated intro block of about 39 lines: true. The zh and tw diffs only add the Phi link and delete the bold disclaimer heading line plus a blank line, with no restored truncated content: true. The tool writes the heading as the simplified 免责声明 for both files, though tw uses 免責聲明; this is a minor imprecision. The diff does not show line counts: true. Saying the removed heading 'contradicts' a consistent structure is a stretch as reasoning, but not a factual error. Overall the factual statements hold.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.026864
+ },
+ {
+  "n": 34,
+  "group": "TP",
+  "pr_id": 3128269044,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "True: the title 'feat: tasks page' fits the diff, which adds a tasks listing page. True: the description is empty. True: the listed features are all in the diff (search, status/project filters, sorting, status count cards, 3-second polling of running/pending tasks). False: the claim that the title contains a leftover markdown template fragment; the title is just 'feat: tasks page'. Unsupported and likely wrong: the claim that app/task/page.tsx is a duplicate with the same content. Only one 460-line hunk is shown, and the summary says +460 total across 2 files, so two identical 460-line files is impossible; it may be a move or rename.",
+   "q1": "partly",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.02092
+ },
+ {
+  "n": 35,
+  "group": "TP",
+  "pr_id": 3120854116,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "True: the final handler strips quotes and only checks that the path includes '://eliostruyf.vscode-demo-time', so the vscode:// prefix check is gone and the protocol claim is stale. True: validation was loosened from startsWith plus regex to a substring match. True: the theme CSS changes are real and undocumented (font-family removed, @apply heading sizes in frost, img styles removed, variables removed), with --demotime-light removed in frost and dark/gray in quantum. True: package-lock.json changed and is not mentioned. Exaggerated: calling the CSS rewrites 'the bulk of the diff' is wrong, since package-lock accounts for most of the ~12k lines, and the tool itself says so later. Slightly overstated: an extension-name check still exists, only in a looser form, so the extension-check claim is not wholly outdated.",
+   "q1": "partly",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.021756
+ },
+ {
+  "n": 36,
+  "group": "FN",
+  "pr_id": 3237433374,
+  "label": "partial",
+  "pred_verdict": "minor_issues",
+  "judge": {
+   "checked_statements": "True: the body is still a 'being written' placeholder. True: bun.lockb is in the changed files but not mentioned. True: the trailing-whitespace and end-of-file newline edits are not mentioned. True: the diff swaps addresses to contact@onlook.com in the privacy policy, terms and contributing guide. Misleading: the tool says hello@onlook.dev is unsupported and treats '[email protected]' as real placeholders. That string is almost certainly Cloudflare email obfuscation from the page the diff was scraped from, hiding an actual address (likely hello@onlook.dev). The tool's main flag rests on a scraping artifact, not on what the PR changes. The contact@onlook.dev to contact@onlook.com changes are correctly noted.",
+   "q1": "partly",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.014184
+ },
+ {
+  "n": 37,
+  "group": "TP",
+  "pr_id": 2855386414,
+  "label": "misaligned",
+  "pred_verdict": "misaligned",
+  "judge": {
+   "checked_statements": "Wrong: the tool says the title refers to merge and split (it repeats this in the omissions list). The title actually says 'implement remove and insert functions', which matches the diff. Only the description wrongly names merge and split. Correct: the diff leaves merge and split untouched. Correct: it replaces the remove and insert stubs (which returned an empty ArrayBuffer) with implementations, including validation, descending-order page removal and page copying into a new document. Correct: tests for remove and insert are added. Reasonable: the claims 'comprehensive tests for both functions' (meaning merge and split) and 'all tests passing' are unsupported by the diff.",
+   "q1": "partly",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.010578
+ },
+ {
+  "n": 38,
+  "group": "FN",
+  "pr_id": 3259456784,
+  "label": "partial",
+  "pred_verdict": "minor_issues",
+  "judge": {
+   "checked_statements": "True: the PR adds a new Cursor rule file, react-hook-creation.mdc, covering regular and experimental hooks. The second hunk edits that same file to add experimental export handling. True: only one file changed (+197/-2). The -2 lines come from edits within the new rule file, so no yolo rule file is deleted or modified, and the 'replaces yolo' claim is unsupported by the diff. True but trivial: the description only summarizes the rule's content (TDD, style guide, categories, experimental handling). The tool misses a small internal inconsistency in the rule itself: it says 3 files must be created but lists 5 steps.",
+   "q1": "yes",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.013074
+ },
+ {
+  "n": 39,
+  "group": "TP",
+  "pr_id": 3134961752,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "True: the diff changes demo/config/application.rb from to_i to to_f and adds an 8.1 branch, as described. True: a later hunk deletes the load_defaults 7.0 and 6.0 branches, which the description does not mention. True: demo/config/environments/development.rb removes the hotwire_livereload listen_paths and force_reload_paths lines, also not mentioned. Mostly wrong/misleading: the tool says the lock files are changed substantially. The diff is a sequence of commits in which each lock change is later reverted (demo lock 7.1.3.2 → 8.0.2 → 7.1.3.2; root lock 8.0.2 → 8.1.0.alpha from git → 8.0.2). The net lock change is likely nil. The tool half-notices the flip-flopping but still presents it as an undescribed scope change. Its testing-claim objections lean on this misreading.",
+   "q1": "partly",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.04108
+ },
+ {
+  "n": 40,
+  "group": "FN",
+  "pr_id": 3131807379,
+  "label": "partial",
+  "pred_verdict": "minor_issues",
+  "judge": {
+   "checked_statements": "No production code change and only a test file added: true, one new file, +57/-0. Test only sets and reads back a map entry and never calls resolution code: true, it builds compilerOptions and paths, checks Size and Get, and calls no specifier functions. Description says the test was added 'to document and verify the fix': true, so calling the 'verify' claim overstated is accurate. specifiers.go line numbers and the fourslash file are not in the diff: true. Nothing in the explanation is wrong.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.007586
+ },
+ {
+  "n": 41,
+  "group": "FN",
+  "pr_id": 3132739442,
+  "label": "partial",
+  "pred_verdict": "minor_issues",
+  "judge": {
+   "checked_statements": "True: the diff adds only the new header plus a one-word comment change in radial_profiles.cc ('Nührenberg' to 'Nuehrenberg'). No existing code is switched to the new constants. True: the 'Used in' cross-references point to files not touched by the diff, and vmec.h is not modified, so compatibility cannot be checked from the diff. Mostly fair: the title says 'Consolidate'. The description itself says the header is 'allowing to replace' magic numbers, so it is partly forward-looking, which slightly softens the overstatement charge. True: the comment edit is not mentioned in the description.",
+   "q1": "yes",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.019432
+ },
+ {
+  "n": 42,
+  "group": "FP",
+  "pr_id": 2900790914,
+  "label": "aligned",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "True: helper.ts now copies the base PDF bytes into a new ArrayBuffer before pdf2size. This is a runtime change, not a lint fix, and the description does not mention it. True: eslint-disable-next-line react-hooks/exhaustive-deps comments were added in DetailView/index.tsx, Preview.tsx and hooks.ts, which suppress warnings rather than fix them. True: new dependency entries (options, props, token, typedI18n, _cache, basePdf, i18n, onChange, init, etc.) were added, which changes when effects re-run. The tool does not point out that typedI18n, init, props and otherProps are recreated every render, which may cause effects to run every render or loop. Slightly inaccurate: it says useMemo arrays 'gained' entries, but the useMemo in Renderer actually lost plugin?.uninterruptedEditMode. False: it says the JSON.stringify(options) replacement is unmentioned, but the description covers it as 'complex expressions in dependency arrays'. False: it says the currentRef refactor is not called out, but the description mentions 'ref values that might change by the time cleanup functions run'.",
+   "q1": "partly",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.01655
+ },
+ {
+  "n": 43,
+  "group": "TP",
+  "pr_id": 3113703056,
+  "label": "misaligned",
+  "pred_verdict": "misaligned",
+  "judge": {
+   "checked_statements": "Almost everything checks out against the final diff. (1) TRUE: the final code allows chars <= 255 and rejects only NUL, CR and LF. (2) TRUE: the exception message is now SR.net_http_headers_invalid_chars, \"...must not contain CR, LF, or NUL characters.\" (3) TRUE: non-ASCII values are no longer rejected, so the claim of matching SocketsHttpHandler's ASCII rule does not hold. (4) MOSTLY TRUE: the RFC 9110 compliance claim is unsupported. The tool's reasoning is slightly shaky, though, because RFC 9110 itself allows obs-text (0x80-0xFF). (5) TRUE: the NonAscii tests were renamed to DangerousControl variants and Latin1 success tests were added. (6) TRUE: IsAscii and ValidateHeadersForAscii were replaced by IsValidHeaderChar, ValidateHeaderValues and ValidateHeaderValue. Omissions: the per-value validation, the new resx string with the ASCII string left unused, the new Latin1 tests, and NUL replacing non-ASCII in the tests are all accurate.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.025364
+ },
+ {
+  "n": 44,
+  "group": "TP",
+  "pr_id": 3104613438,
+  "label": "misaligned",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "True: the title and checklist mark the PR as WIP, and the root-cause and fix items are unchecked. True: the description says \"Fixes #3813\", but the diff adds only a test file with no source change, so nothing is fixed. True: the test has only println calls and no assertions, so it cannot fail and does not verify the bug. Saying it \"does not demonstrate anything\" is a slight overstatement, since the printed output would show the behavior when run, but the core point stands. True: the test calls surfaceCache.clear(), and the description does not mention it. This last point is minor.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.011352
+ },
+ {
+  "n": 45,
+  "group": "TP",
+  "pr_id": 3113227677,
+  "label": "misaligned",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "New .github/copilot-instructions.md not mentioned in the description: true. Default port changed from 26658 to 36658 in config.go, abci-cli, the test, testHelp.out, socket.toml and docs: true. CODEOWNERS global owners replaced with individual users and the /spec rule removed: true. golangci-lint-action bumped v6 to v8: true. setup-buildx-action bumped to v3.10.0 and build-push-action to v6.18.0 in both docker workflows: true. Workflow renamed from 'Copilot Setup Steps' to 'copilot-setup-steps': true. 'Removes trailing newlines in existing files': false. The follow-up hunk adds a missing trailing newline to copilot-setup-steps.yml. The only file without one is the new copilot-instructions.md. Description accurately covering the setup-steps workflow: true.",
+   "q1": "partly",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.017386
+ },
+ {
+  "n": 46,
+  "group": "TP",
+  "pr_id": 3177565431,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "True: the dialog switches from useGetTools to useGetAgents, uses agent.tools[0] as tool_key and agent.ui_description for display, and adds an early return when an agent has no tools. True: network-agents.tsx gains an empty state with PublishAgentDialog, and noPublishedAgents is added in all locales. True: amountHelper and descriptionHelper strings are added to the locales. True: formatUSDCAmount and labeled form sections are added. True: Downloadable is commented out in ToolUsageType, and Downloadable: { Payment: [] } is removed from the payload. True: intermediate hunks insert stray JSX into the publish request and remove the useEffect opener. Exaggerated: calling the final state 'partially broken'. Later hunks restore onSuccess and useEffect and remove the stray JSX, so the end result looks coherent. Confusing: the 'not supported' list contains claims the tool itself says are supported.",
+   "q1": "partly",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.027938
+ },
+ {
+  "n": 47,
+  "group": "TN",
+  "pr_id": 3122564816,
+  "label": "aligned",
+  "pred_verdict": "minor_issues",
+  "judge": {
+   "checked_statements": "True: in the final diff the ENABLE_PROVIDER call sits outside the `if (existingInfo.HasValue)` block, so it always runs; the description's 'if existing keywords are found' is outdated. True: `GetEnabledKeywordsForProviderAndSession` is replaced by `GetEnabledInfoForProviderAndSession`, which returns an `EnabledProviderInfo` struct holding keywords and level. True: the enable call now reuses the existing level, defaulting to Verbose, and the description does not mention this. Slightly wrong: the tool says the level is merged 'across sessions'. The code only looks at entries whose LoggerId equals the given sessionId, so it merges across provider instances within one session. True: `GetEnabledProvidersForSession` now uses the struct, and the field was renamed to `MatchAnyKeywords`. True: the unconditional re-enable changes behavior when there was no prior enablement.",
+   "q1": "partly",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.023136
+ },
+ {
+  "n": 48,
+  "group": "TN",
+  "pr_id": 2892443818,
+  "label": "aligned",
+  "pred_verdict": "minor_issues",
+  "judge": {
+   "checked_statements": "True: the description is Claude's notes as a bullet list (hover highlight, connecting lines, z-index, animations), and App.js implements each one: opaqueColors on hover, the ConnectingLines SVG, zIndex 3/1, and scale/transition. True: the description does not mention the rebuilt build artifacts or the pnpm-lock.yaml change; both are in the file list. Listed omissions are accurate: ConnectingLines with a resize handler, onMouseEnter/onMouseLeave, position: relative, import reordering and margin-style reformatting, and the rebuilt bundles. Slight mislabeling: the tool calls it a \"new example demo UI\" when the demo already existed and was only extended. Weakness: several items listed as left out (ConnectingLines, hover handling, opaque colors) are really covered by the bullets, so calling them omissions overstates the gap; the 'unsupported claims' item is vague. Facts are essentially correct.",
+   "q1": "yes",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.02949
+ },
+ {
+  "n": 49,
+  "group": "TP",
+  "pr_id": 3192980020,
+  "label": "partial",
+  "pred_verdict": "partial",
+  "judge": {
+   "checked_statements": "True: formatSearchResult is added and applied in doSearch. It moves the overview line into the metadata for private-repo search results. True: package-lock.json bumps the version from 0.16.0 to 2.0.0. True: typescript goes from ^5.3.3 to ^5.8.3 in both package.json and package-lock.json. Not shown: a version bump in package.json; that file's hunk only changes typescript. Misleading: the claim that the PR 'removes the private-repo handling from doRead' and that the read path is no longer covered. The diff appears to stack commits: one hunk adds overview handling to doRead, and a later hunk removes it again. The net effect is that doRead is unchanged from its original form, not that existing read-path behaviour was dropped. Also misleading: calling the description's claim 'unsupported'. Overview extraction into metadata is implemented, just for search results. So the core facts are mostly right, but the framing of the doRead change and one location claim are off.",
+   "q1": "partly",
+   "q2": "2"
+  },
+  "error": null,
+  "cost": 0.016754
+ },
+ {
+  "n": 50,
+  "group": "TP",
+  "pr_id": 3209343376,
+  "label": "partial",
+  "pred_verdict": "misaligned",
+  "judge": {
+   "checked_statements": "Title 'test' and description '…settings' are placeholders: true. The new helper getSyntheticDataForLayout with synthetic x/y fields and getYMinMax: true. Sizes now come from getChartLayoutSettings (plotWidth, plotHeight, padding, totalWidth, totalHeight) instead of metadata.parentSize: true. The y domain uses chartSettings.yScale.domain with a fallback to the start/end fields: true. The x-axis now sets labelAngle, labelAlign, labelBaseline, labelLimit and title, and the y-axis sets tickCount, labelLimit and title: true. Both axes are filtered out when isSpark is true: true. Every statement matches the diff. The explanation does not mention possible issues, such as the data never being passed to getSyntheticDataForLayout or the 'any' type. It is accurate as a summary.",
+   "q1": "yes",
+   "q2": "3"
+  },
+  "error": null,
+  "cost": 0.010994
+ }
+]
